@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📱 竞价监控系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px 15px;
+        }
+        
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            color: white;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        
+        .header .time {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-3px);
+        }
+        
+        .stock-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .stock-name {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        .stock-code {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .stock-data {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        
+        .data-item {
+            text-align: center;
+            flex: 1;
+        }
+        
+        .data-label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 3px;
+        }
+        
+        .data-value {
+            font-size: 16px;
+            font-weight: bold;
+        }
+        
+        .positive {
+            color: #e74c3c;
+        }
+        
+        .negative {
+            color: #2ecc71;
+        }
+        
+        .signal {
+            text-align: center;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        
+        .strong {
+            background: #ffebee;
+            color: #e74c3c;
+        }
+        
+        .weak {
+            background: #e8f5e9;
+            color: #2ecc71;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+        
+        button {
+            background: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: all 0.3s;
+            flex: 1;
+            margin: 0 5px;
+        }
+        
+        button:active {
+            transform: scale(0.98);
+        }
+        
+        .refresh-btn {
+            background: #3498db;
+            color: white;
+        }
+        
+        .settings-btn {
+            background: #9b59b6;
+            color: white;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            color: white;
+            font-size: 12px;
+            opacity: 0.7;
+        }
+        
+        /* 加载动画 */
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: white;
+        }
+        
+        .spinner {
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top: 3px solid white;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* 响应式调整 */
+        @media (max-width: 400px) {
+            .stock-data {
+                flex-direction: column;
+            }
+            
+            .data-item {
+                margin-bottom: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔔 竞价监控系统</h1>
+            <div class="time" id="currentTime">加载中...</div>
+        </div>
+        
+        <div id="stockList">
+            <!-- 股票列表将在这里动态生成 -->
+            <div class="loading">
+                <div class="spinner"></div>
+                正在加载竞价数据...
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button class="refresh-btn" onclick="refreshData()">🔄 刷新数据</button>
+            <button class="settings-btn" onclick="toggleSettings()">⚙️ 筛选设置</button>
+        </div>
+        
+        <div class="footer">
+            📊 数据每30秒自动更新 | 最后更新: <span id="lastUpdate">--:--:--</span>
+        </div>
+    </div>
+
+    <script>
+        // 模拟竞价数据
+        const stockData = [
+            { code: "000001", name: "平安银行", openRate: 5.2, volumeRatio: 3.1, marketCap: 3500 },
+            { code: "600519", name: "贵州茅台", openRate: 3.8, volumeRatio: 2.5, marketCap: 22000 },
+            { code: "300750", name: "宁德时代", openRate: 4.5, volumeRatio: 4.2, marketCap: 9500 },
+            { code: "000858", name: "五粮液", openRate: 2.1, volumeRatio: 1.8, marketCap: 6500 },
+            { code: "601318", name: "中国平安", openRate: 1.5, volumeRatio: 1.2, marketCap: 8500 },
+            { code: "600036", name: "招商银行", openRate: 3.2, volumeRatio: 2.8, marketCap: 11000 },
+        ];
+        
+        // 筛选条件
+        let filters = {
+            minOpenRate: 3,
+            minVolumeRatio: 2,
+            minMarketCap: 1000
+        };
+        
+        // 更新当前时间
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('currentTime').textContent = 
+                `⏰ ${now.toLocaleDateString()} ${now.toLocaleTimeString()}`;
+        }
+        
+        // 格式化数字
+        function formatNumber(num) {
+            return num.toLocaleString('zh-CN');
+        }
+        
+        // 判断是否为强势信号
+        function isStrongSignal(stock) {
+            return stock.openRate > filters.minOpenRate && 
+                   stock.volumeRatio > filters.minVolumeRatio && 
+                   stock.marketCap > filters.minMarketCap;
+        }
+        
+        // 渲染股票列表
+        function renderStockList() {
+            const stockListEl = document.getElementById('stockList');
+            const filteredStocks = stockData.filter(stock => 
+                stock.openRate >= filters.minOpenRate && 
+                stock.volumeRatio >= filters.minVolumeRatio && 
+                stock.marketCap >= filters.minMarketCap
+            );
+            
+            if (filteredStocks.length === 0) {
+                stockListEl.innerHTML = `
+                    <div class="card">
+                        <div style="text-align: center; padding: 20px; color: #666;">
+                            📉 暂无符合筛选条件的股票
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '';
+            filteredStocks.forEach(stock => {
+                const isStrong = isStrongSignal(stock);
+                html += `
+                    <div class="card">
+                        <div class="stock-header">
+                            <div>
+                                <div class="stock-name">${stock.name}</div>
+                                <div class="stock-code">${stock.code}</div>
+                            </div>
+                            <div class="signal ${isStrong ? 'strong' : 'weak'}">
+                                ${isStrong ? '🔥 强势' : '📉 一般'}
+                            </div>
+                        </div>
+                        <div class="stock-data">
+                            <div class="data-item">
+                                <div class="data-label">高开幅度</div>
+                                <div class="data-value ${stock.openRate > 0 ? 'positive' : 'negative'}">
+                                    ${stock.openRate > 0 ? '+' : ''}${stock.openRate}%
+                                </div>
+                            </div>
+                            <div class="data-item">
+                                <div class="data-label">量比</div>
+                                <div class="data-value">${stock.volumeRatio}</div>
+                            </div>
+                            <div class="data-item">
+                                <div class="data-label">市值(亿)</div>
+                                <div class="data-value">${formatNumber(stock.marketCap)}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            stockListEl.innerHTML = html;
+            
+            // 更新最后刷新时间
+            document.getElementById('lastUpdate').textContent = 
+                new Date().toLocaleTimeString();
+        }
+        
+        // 刷新数据
+        function refreshData() {
+            // 模拟数据变化
+            stockData.forEach(stock => {
+                // 随机波动
+                stock.openRate = parseFloat((stock.openRate + (Math.random() * 2 - 1)).toFixed(1));
+                stock.volumeRatio = parseFloat((stock.volumeRatio + (Math.random() * 0.5 - 0.25)).toFixed(1));
+            });
+            
+            renderStockList();
+            
+            // 显示刷新提示
+            const refreshBtn = document.querySelector('.refresh-btn');
+            const originalText = refreshBtn.textContent;
+            refreshBtn.textContent = '✅ 已刷新';
+            setTimeout(() => {
+                refreshBtn.textContent = originalText;
+            }, 1000);
+        }
+        
+        // 切换设置面板
+        function toggleSettings() {
+            const settingsHtml = `
+                <div class="card">
+                    <h3 style="margin-bottom: 15px;">⚙️ 筛选设置</h3>
+                    <div style="margin-bottom: 10px;">
+                        <label>最小高开幅度(%): </label>
+                        <input type="number" id="minOpenRate" value="${filters.minOpenRate}" min="0" max="20" step="0.5" style="width: 80px; padding: 5px; border: 1px solid #ddd; border-radius: 5px;">
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <label>最小量比: </label>
+                        <input type="number" id="minVolumeRatio" value="${filters.minVolumeRatio}" min="0" max="10" step="0.1" style="width: 80px; padding: 5px; border: 1px solid #ddd; border-radius: 5px;">
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <label>最小市值(亿): </label>
+                        <input type="number" id="minMarketCap" value="${filters.minMarketCap}" min="0" max="50000" step="100" style="width: 80px; padding: 5px; border: 1px solid #ddd; border-radius: 5px;">
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <button onclick="applyFilters()" style="background: #2ecc71; color: white; padding: 8px 15px;">✅ 应用</button>
+                        <button onclick="renderStockList()" style="background: #e74c3c; color: white; padding: 8px 15px;">❌ 取消</button>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('stockList').innerHTML = settingsHtml;
+        }
+        
+        // 应用筛选条件
+        function applyFilters() {
+            filters.minOpenRate = parseFloat(document.getElementById('minOpenRate').value) || 0;
+            filters.minVolumeRatio = parseFloat(document.getElementById('minVolumeRatio').value) || 0;
+            filters.minMarketCap = parseFloat(document.getElementById('minMarketCap').value) || 0;
+            
+            renderStockList();
+        }
+        
+        // 初始化
+        function init() {
+            updateTime();
+            renderStockList();
+            
+            // 每秒更新时间
+            setInterval(updateTime, 1000);
+            
+            // 每30秒自动刷新数据
+            setInterval(refreshData, 30000);
+            
+            // 添加页面加载完成后的提示
+            setTimeout(() => {
+                console.log("📱 竞价监控系统已启动");
+            }, 500);
+        }
+        
+        // 页面加载完成后初始化
+        window.onload = init;
+    </script>
+</body>
+</html>
